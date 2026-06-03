@@ -1,242 +1,88 @@
 # Tool Contracts
 
-## Principles
+## Purpose
 
-- all phase 1 tools support a `LangChain + RAG` workflow
-- tool outputs must be deterministic and JSON-serializable
-- source metadata must be preserved where relevant
-- errors must be explicit and machine-readable
-- embedding-related operations must preserve enough metadata to determine when reindexing is required
+These contracts describe the logical operations implemented by the current codebase.
+They are conceptual interfaces, not a separate API server.
 
-## `load_documents`
+## `load_pdf_directory`
 
-### Purpose
+Implemented by [src/loaders/pdf_loader.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/loaders/pdf_loader.py:1).
 
-Load supported source files into normalized document objects.
+Output metadata per loaded page includes:
 
-### Input
-
-```json
-{
-  "input_path": "./docs-source",
-  "glob_pattern": "**/*.pdf",
-  "loader_type": "pdf_directory"
-}
-```
-
-### Output
-
-```json
-{
-  "documents_loaded": 3,
-  "loader_type": "pdf_directory",
-  "sources": [
-    {
-      "document_id": "doc-001",
-      "source_path": "pdfs/report.pdf",
-      "title": "report.pdf"
-    }
-  ]
-}
-```
+- `source_path`
+- `document_name`
+- `document_id`
+- `source_type`
+- `corpus_group`
+- loader-provided PDF metadata such as `page`
 
 ## `split_documents`
 
-### Purpose
+Implemented by [src/splitters/recursive.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/splitters/recursive.py:1).
 
-Split loaded documents into retrieval-ready chunks.
+Adds per chunk:
 
-### Input
+- `chunk_index`
+- `chunk_id`
 
-```json
-{
-  "chunk_size": 800,
-  "chunk_overlap": 100,
-  "strategy": "recursive_character"
-}
-```
+## `build_or_load_index`
 
-### Output
+Implemented by [src/pipeline.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/pipeline.py:1).
 
-```json
-{
-  "documents_processed": 3,
-  "chunks_created": 42,
-  "chunking": {
-    "chunk_size": 800,
-    "chunk_overlap": 100,
-    "strategy": "recursive_character"
-  }
-}
-```
+Behavior:
 
-## `build_vector_index`
+- create the embedding backend
+- reuse FAISS when the manifest matches
+- rebuild otherwise
 
-### Purpose
-
-Embed document chunks and store them in a searchable vector index.
-
-### Input
-
-```json
-{
-  "embedding_provider": "sentence_transformers",
-  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-  "vector_backend": "faiss",
-  "index_name": "phase1_chatbot_index"
-}
-```
-
-### Output
-
-```json
-{
-  "index_name": "phase1_chatbot_index",
-  "vector_backend": "faiss",
-  "embedding_provider": "sentence_transformers",
-  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-  "chunks_indexed": 42,
-  "requires_rebuild_on_change": [
-    "embedding_provider",
-    "embedding_model",
-    "chunk_size",
-    "chunk_overlap"
-  ],
-  "status": "ready"
-}
-```
-
-## `load_or_reuse_index`
-
-### Purpose
-
-Load an existing persisted `FAISS` index when it is still valid for the selected corpus and indexing configuration.
-
-### Input
-
-```json
-{
-  "index_name": "phase1_chatbot_index",
-  "embedding_provider": "sentence_transformers",
-  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-  "corpus_path": "data/corpus/project"
-}
-```
-
-### Output
-
-```json
-{
-  "index_name": "phase1_chatbot_index",
-  "status": "loaded",
-  "reused": true,
-  "vector_backend": "faiss",
-  "embedding_provider": "sentence_transformers",
-  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-}
-```
+Manifest match conditions are defined in [src/vectorstores/faiss_store.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/vectorstores/faiss_store.py:1).
 
 ## `retrieve_context`
 
-### Purpose
+Implemented by [src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1).
 
-Return the most relevant document chunks for a query.
+Logical output fields per result:
 
-### Input
+- `text`
+- `score`
+- `similarity`
+- `metadata`
+- derived `source_label`
+
+## `evidence_summary`
+
+Implemented by [src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1).
+
+Logical output:
 
 ```json
 {
-  "query": "What is the main conclusion of the document?",
-  "top_k": 4,
-  "filters": {
-    "document_id": null
-  }
+  "has_sufficient_evidence": true,
+  "max_similarity": 0.72,
+  "supporting_chunks": 2
 }
 ```
 
-### Output
+## `answer_with_context`
+
+Implemented by [src/chains/grounded_qa.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/chains/grounded_qa.py:1).
+
+Logical output:
 
 ```json
 {
-  "query": "What is the main conclusion of the document?",
-  "top_k": 4,
-  "results": [
-    {
-      "document_id": "doc-001",
-      "document_name": "report.pdf",
-      "chunk_id": "doc-001-chunk-003",
-      "score": 0.87,
-      "text": "The report concludes that...",
-      "metadata": {
-        "page": 4,
-        "source_path": "pdfs/report.pdf"
-      }
-    }
-  ]
-}
-```
-
-## `answer_with_rag`
-
-### Purpose
-
-Generate a grounded answer from a user query and retrieved context.
-
-### Input
-
-```json
-{
-  "query": "What is the main conclusion of the document?",
-  "answering_provider": "qwen",
-  "answering_model": "qwen-plus",
-  "retrieved_context": [
-    {
-      "document_name": "report.pdf",
-      "chunk_id": "doc-001-chunk-003",
-      "text": "The report concludes that..."
-    }
-  ],
-  "response_mode": "grounded_answer_with_sources"
-}
-```
-
-### Output
-
-```json
-{
-  "answer": "The main conclusion is that...",
-  "answering_provider": "qwen",
-  "answering_model": "qwen-plus",
-  "grounded": true,
+  "answer": "Respuesta grounded",
   "sources": [
     {
-      "document_name": "report.pdf",
-      "chunk_id": "doc-001-chunk-003"
+      "document_name": "archivo.pdf",
+      "chunk_id": "archivo-chunk-0001",
+      "source": "archivo.pdf, page 3"
     }
   ],
-  "notes": {
-    "insufficient_context": false
-  }
+  "insufficient_context": false
 }
 ```
 
-## Provider And Model Selection Notes
-
-- embedding provider and embedding model are selected in `Indexing & Review`
-- answering provider and answering model are selected in `Chat`
-- answering models should be filtered by the selected provider from a curated catalog
-- local answering providers are out of scope for the current phase
-
-## Error Envelope
-
-```json
-{
-  "error": {
-    "code": "missing_required_input",
-    "message": "The query field is required.",
-    "details": {
-      "missing": ["query"]
-    }
-  }
-}
-```
+If no chunks or weak evidence are present, `insufficient_context` becomes `true` and `sources` is empty.

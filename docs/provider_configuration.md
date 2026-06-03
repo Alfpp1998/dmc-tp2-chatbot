@@ -2,82 +2,55 @@
 
 ## Purpose
 
-This project reads local secrets and provider endpoints from `.env`.
-Copy `.env.example` to `.env` and fill only the values needed for your run.
+Runtime configuration is loaded from `.env` through [src/config/settings.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/config/settings.py:1).
+Start from [.env.example](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/.env.example:1) and fill only the values needed for your setup.
 
 Do not commit `.env`.
 
-## Hugging Face Token
+## Supported Environment Variables
 
-`HF_TOKEN` is optional for public models, but it is useful because Hugging Face can give higher rate limits and smoother downloads when authenticated.
-
-```text
-HF_TOKEN=your_token_here
-```
-
-The `sentence-transformers` and `transformers` libraries automatically detect this environment variable.
-
-## Answering Providers
-
-The app now also applies a demo-level local rate limit per chat session before making provider calls.
-This is separate from vendor-side quotas or `429` responses.
-
-### Qwen API
+### Hugging Face
 
 ```text
-QWEN_API_KEY=your_key_here
+HF_TOKEN=
 ```
 
-`DASHSCOPE_API_KEY` is also supported as an alias.
+Optional for public models.
+Useful for smoother downloads when using `sentence-transformers` embeddings or local `transformers` chat models.
 
-### OpenAI API
+### Qwen
 
 ```text
-OPENAI_API_KEY=your_key_here
+QWEN_API_KEY=
+DASHSCOPE_API_KEY=
+QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
 ```
 
-### Local Hugging Face Transformers
+Notes:
 
-This runs a local model through `transformers` on CPU.
-Select the provider and model at runtime in Streamlit or the notebook.
-No model name belongs in `.env`.
+- `QWEN_API_KEY` and `DASHSCOPE_API_KEY` are interchangeable in the current implementation.
+- `QWEN_BASE_URL` is optional and defaults to DashScope's OpenAI-compatible endpoint.
 
-Current curated options:
+### OpenAI
 
-- `Qwen/Qwen2.5-0.5B-Instruct`
-- `Qwen/Qwen2.5-1.5B-Instruct`
+```text
+OPENAI_API_KEY=
+```
+
+Used for:
+
+- `openai` answering provider
+- `openai` embedding provider with `text-embedding-3-small`
 
 ### Ollama
-
-Ollama must be installed and running separately.
-Pull the model before selecting it in the app.
-Select the provider and model at runtime in Streamlit or the notebook.
-No model name belongs in `.env`.
 
 ```text
 OLLAMA_BASE_URL=http://localhost:11434
 ```
 
-Current curated options:
+The app assumes Ollama is already installed, running, and has the selected model pulled locally.
 
-- `llama3.2:3b`
-- `qwen2.5:3b`
-- `qwen3:4b`
-- `gemma3:4b`
-
-## Retrieval Provider
-
-Embeddings default to:
-
-```text
-BAAI/bge-m3
-```
-
-This is local, CPU-based, multilingual, and used with FAISS inner product search over normalized vectors.
-
-## Chat Session Settings
-
-The demo chat supports optional local configuration through `.env`:
+### Chat Experience
 
 ```text
 CHAT_CONVERSATIONS_PATH=
@@ -88,7 +61,48 @@ CHAT_RATE_LIMIT_WINDOW_SECONDS=60
 
 These values control:
 
-- where local conversations are stored
-- how many recent turns are injected into the prompt
-- how many chat submissions are allowed per window
-- the duration of the local rate-limit window in seconds
+- where chat histories are saved
+- how many recent turns are injected into the grounded prompt
+- how many chat submissions are allowed in the local rate-limit window
+- the window size in seconds
+
+## Providers Available In The App
+
+### Embeddings
+
+The catalog in [src/config/catalogs.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/config/catalogs.py:1) currently exposes:
+
+- `sentence_transformers` with `BAAI/bge-m3`
+- `sentence_transformers` with `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
+- `openai` with `text-embedding-3-small`
+
+Default embedding model:
+
+```text
+BAAI/bge-m3
+```
+
+### Answering
+
+The app enables providers dynamically:
+
+- always available in the selector: `huggingface_local`, `ollama`
+- available when a key is present: `qwen`, `openai`
+
+Curated answering models include:
+
+- Qwen: `qwen-plus`, `qwen-turbo`
+- OpenAI: `gpt-4o-mini`
+- Hugging Face local: `Qwen/Qwen2.5-0.5B-Instruct`, `Qwen/Qwen2.5-1.5B-Instruct`
+- Ollama: `llama3.2:3b`, `qwen2.5:3b`, `qwen3:4b`, `gemma3:4b`
+
+The app also augments the local-provider model list with:
+
+- locally cached Hugging Face chat models under `~/.cache/huggingface/hub`
+- locally installed Ollama models under `~/.ollama/models/manifests/...`
+
+## Operational Notes
+
+- Embedding changes require reindexing because the FAISS manifest includes provider, model, chunk size, chunk overlap, and corpus hash.
+- The chat UI may still show local providers even if no API keys are configured.
+- Provider failures are surfaced back into the chat history as assistant messages instead of silently failing.

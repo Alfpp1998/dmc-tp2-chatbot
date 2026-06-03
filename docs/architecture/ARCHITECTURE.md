@@ -2,154 +2,126 @@
 
 ## Main Flow
 
-`User -> App/UI -> LangChain Pipeline -> Retriever -> LLM -> Answer`
+`User -> Streamlit UI -> Retrieval -> Evidence Check -> Grounded Answering -> Provider -> Answer`
 
 ## Diagram
 
 ```mermaid
 flowchart TD
-    subgraph Indexing_Flow[Indexing Flow]
-        A[Documents / PDFs] --> B[Document Loader]
-        B --> C[Text Splitter]
-        C --> D[Embedding Model]
-        D --> E[FAISS Vector Index]
+    subgraph Indexing[Indexing Flow]
+        A[PDF corpus] --> B[PyPDFDirectoryLoader]
+        B --> C[Recursive splitter]
+        C --> D[Embedding factory]
+        D --> E[FAISS index + manifest]
     end
 
-    subgraph Query_Flow[Query Flow]
-        F[User Question] --> G[App / UI]
-        G --> H[Session Memory + Rate Limiter]
-        H --> I[LangChain Pipeline]
-        I --> J[Retriever]
-        J --> E
-        J --> K[Evidence Check]
-        K -->|Weak evidence| L[Safe Fallback]
-        K -->|Sufficient evidence| M[Answer Chain]
-        M --> N[LLM]
-        N --> O[Grounded Answer + Sources]
+    subgraph Query[Chat Flow]
+        F[User prompt] --> G[Streamlit app]
+        G --> H[Session history + rate limiter]
+        H --> I[Retriever]
+        I --> E
+        I --> J[Evidence summary]
+        J -->|weak or missing| K[Fallback answer]
+        J -->|sufficient| L[Grounded prompt builder]
+        L --> M[Provider adapter]
+        M --> N[Answer + stored sources]
     end
 ```
 
-## Step-By-Step Flow
+## Implemented Components
 
-1. Source documents are loaded and normalized into LangChain document objects when a new indexing run is needed.
-2. Documents are split into chunks that preserve enough local context for retrieval.
-3. Chunks are embedded and stored in a local `FAISS` index with source metadata.
-4. If a valid persisted index already exists, the app should load and reuse it instead of rebuilding everything from zero.
-5. A user sends a question through the demo interface.
-6. The chat layer applies session memory and a demo-level rate limit before provider calls.
-7. The LangChain pipeline retrieves the most relevant chunks from `FAISS`.
-8. The pipeline checks whether retrieved evidence is strong enough for grounded answering.
-9. If evidence is weak or missing, the system should return a bounded fallback instead of guessing.
-10. If evidence is sufficient, the answer chain builds a grounded prompt with the user query, recent conversation state, and retrieved context.
-11. The LLM generates the final answer, ideally including source-aware traceability.
+### UI Layer
 
-## Core Subsystems
+[app/streamlit_app.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/app/streamlit_app.py:1) is the only UI entry point.
+It exposes:
 
-### Document Loader
+- `Indexing & Review` for embeddings, chunking, index build, and retrieval inspection
+- `Chat` for conversation state, provider/model selection, and grounded answering
 
-- reads files from a defined source directory or file list
-- assumes a local corpus folder as the primary source strategy for phase 1
-- converts supported files into LangChain document objects
-- preserves source metadata for later citation and debugging
+### Indexing Pipeline
 
-### Text Splitter
+[src/pipeline.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/pipeline.py:1) orchestrates:
 
-- breaks large documents into retrieval-sized chunks
-- keeps enough overlap to preserve local meaning across chunk boundaries
-- attaches chunk metadata for traceability
+1. create embeddings
+2. reuse a valid persisted index if possible
+3. otherwise load PDFs, split them, and build FAISS
 
-### Embedding Model
+### Loader
 
-- converts chunks and queries into vector representations
-- can use API-based providers such as `OpenAI`
-- can use local providers such as `sentence-transformers`
-- must remain configurable without changing the high-level architecture
-- changing the embedding provider or model should be treated as an index-changing event
+[src/loaders/pdf_loader.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/loaders/pdf_loader.py:1) currently supports one corpus ingestion mode:
 
-### Vector Index
+- recursive PDF loading from `data/corpus/knowledge_base/`
 
-- stores chunk embeddings for semantic search
-- uses `FAISS` as the current vector store for phase 1
-- should persist index artifacts under a local project folder
-- supports repeated queries after indexing
-- retains metadata needed for source-aware answers
+It normalizes metadata such as `source_path`, `document_name`, `document_id`, `source_type`, and `corpus_group`.
 
-### Retriever
+### Chunking
 
-- receives the user query
-- finds the most relevant chunks from the vector index
-- returns ranked context for answer generation
+[src/splitters/recursive.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/splitters/recursive.py:1) uses `RecursiveCharacterTextSplitter` and adds:
 
-### Evidence Check
+- `chunk_index`
+- `chunk_id`
 
-- evaluates whether retrieval results are strong enough to justify answer generation
-- should consider similarity score and the number of supporting chunks
-- acts as a guardrail against answering from weak retrieval evidence
+### Embeddings
 
-### Session Memory And Rate Limiter
+[src/embeddings/factory.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/embeddings/factory.py:1) supports:
 
-- keeps recent user and assistant turns for the active chat session
-- persists demo conversations by user and session id
-- applies a local sliding-window limit before LLM generation calls
-- improves UX without introducing production authentication complexity
+- local `sentence-transformers` embeddings with normalized vectors
+- `OpenAIEmbeddings`
 
-### Answer Chain
+### Vector Store
 
-- receives the user question plus retrieved context
-- generates a grounded answer through `LangChain`
-- should call a provider-agnostic LLM layer instead of a hardcoded vendor implementation
-- assumes `Qwen` as the default answering provider for phase 1
-- should allow additional providers such as `OpenAI` without changing the retrieval architecture
-- may use API-based or local providers depending on environment configuration
-- should explicitly handle weak or missing evidence
+[src/vectorstores/faiss_store.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/vectorstores/faiss_store.py:1) persists:
 
-### Demo Interface
+- the FAISS index
+- a `manifest.json` containing corpus hash and indexing parameters
 
-- provides a simple way to run the chatbot end to end
-- uses `Streamlit` as the main demo UI
-- uses a `notebook` as the step-by-step review interface
-- should expose two main panels: `Indexing & Review` and `Chat`
-- should make the indexing and query path easy to demonstrate
+The manifest is the guardrail that decides whether an index can be reused.
 
-### User-Editable Settings
+### Retrieval
 
-`Indexing & Review` should expose:
+[src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1) performs:
 
-- corpus folder or corpus selection
-- embedding provider selection
-- embedding model selection that updates based on the chosen embedding provider
-- run indexing or reindexing
-- `chunk_size`
-- `chunk_overlap`
-- `top_k` for retrieval inspection
-- visibility of retrieved sources or chunks in the review UI
+- `similarity_search_with_score`
+- score normalization into a cosine-like `similarity`
+- evidence summarization using `min_similarity` and `min_supporting_chunks`
 
-`Chat` should expose:
+### Grounded Answering
 
-- answering provider selection from the configured available providers
-- answering model selection that updates based on the chosen provider
-- source visibility in the answer view
+[src/chains/grounded_qa.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/chains/grounded_qa.py:1) generates answers only when evidence is sufficient.
+Otherwise it returns an explicit fallback.
 
-These settings should be limited to safe demo-facing controls.
-Technical configuration such as API keys, internal paths, and provider defaults should remain outside the user-facing UI.
-The recommended pattern is to collect these values in `Streamlit` and validate them through `Pydantic` models before running indexing or retrieval operations.
-Available providers in the UI should depend on which API keys are configured in the environment.
-The list of answering models should come from a curated application catalog, filtered by the selected provider.
-The list of embedding models should come from a curated provider-to-model catalog, and local embedding options may be shown even when no API key is present.
+The grounded prompt is built from:
 
-## Architectural Principle
+- recent conversation history
+- current user question
+- retrieved passages with source labels
+- system style instructions from [src/prompts/templates.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/prompts/templates.py:1)
 
-The system must separate:
+### Provider Layer
 
-- indexing-time work: load, split, embed, store
-- query-time work: retrieve, ground, generate, answer
+[src/llms/factory.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/llms/factory.py:1) dispatches to:
 
-For the current phase, the `store` and `retrieve` steps are assumed to run on top of a local `FAISS` index for simplicity and demo reliability.
-The recommended local layout is to keep source documents under `data/corpus/` and FAISS artifacts under `data/indexes/faiss/`.
-Indexing should behave as a preparation workflow, not as a mandatory step on every app startup.
-The LLM layer should remain provider-agnostic so the project can switch defaults or add vendors without redesigning the RAG pipeline.
-Because the vector space depends on embeddings, any embedding-provider or embedding-model change should trigger reindexing.
+- `qwen`
+- `openai`
+- `huggingface_local`
+- `ollama`
 
-## Phase Boundary
+All providers implement the common interface in [src/llms/base.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/llms/base.py:1).
 
-Advanced conversational orchestration, analytics layers, recommendation engines, and AdAgent-specific decision logic belong to later phases and must not shape the current system design.
+### Chat State
+
+[src/chat/session.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/chat/session.py:1) handles:
+
+- session ID generation
+- user-name slugification
+- conversation persistence as JSON
+- recent history extraction for prompts
+- local sliding-window rate limiting
+
+## Architectural Principles
+
+- Keep indexing and query-time execution clearly separated.
+- Keep the retriever independent from the answer provider.
+- Prefer explicit fallback over speculative answers.
+- Preserve source metadata end to end so the UI can expose traceability.
+- Keep the demo operational with either API-based or local answering providers.

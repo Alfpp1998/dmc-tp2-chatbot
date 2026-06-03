@@ -2,54 +2,35 @@
 
 ## Indexing
 
-- [Owner: Ingestion] The system loads all supported documents from the configured input path.
-- [Owner: Ingestion] The system splits documents into chunks using the configured chunk size and overlap.
-- [Owner: Ingestion] The system builds a searchable vector index without losing source metadata.
+- The app or CLI can load PDFs from `data/corpus/knowledge_base/`.
+- Loaded pages preserve source metadata such as `document_name`, `document_id`, and `page`.
+- The splitter produces `chunk_id` and `chunk_index`.
+- A FAISS index can be built and saved locally.
+- A matching manifest allows the index to be reused on the next run.
 
 ## Retrieval
 
-- [Owner: Retrieval] A representative factual question returns relevant chunks from the indexed corpus.
-- [Owner: Retrieval] Retrieval results include document-level traceability such as file name, document ID, or source path.
-- [Owner: Retrieval] Multiple documents can be indexed and queried in the same run.
+- A representative benchmark question returns relevant chunks in the top `k`.
+- Retrieved chunks expose a readable `source_label`.
+- Evidence summary reports `max_similarity`, `supporting_chunks`, and `has_sufficient_evidence`.
 
 ## Grounded Answering
 
-- [Owner: Generation] The answer uses retrieved context rather than unsupported free-form claims.
-- [Owner: Generation] A summary request stays faithful to the retrieved passages.
-- [Owner: Generation] A source-trace request can identify the supporting document when metadata is available.
+- With sufficient evidence, the answer is generated through the selected provider.
+- With sufficient evidence, the answer stores source metadata in the assistant turn.
+- Recent conversation history is injected into the prompt when prior turns exist.
 
-## Safety And Fallback
+## Safety And Failure Handling
 
-- [Owner: Shared] If the retriever finds weak or insufficient evidence, the system returns a bounded fallback instead of guessing.
-- [Owner: Shared] Unsupported requests such as live-web search are acknowledged as out of scope.
-- [Owner: Shared] The fallback decision should consider retrieval strength, not only the presence of any chunk.
+- With no retrieved chunks, the chain returns insufficient-context fallback.
+- With weak evidence, the chain returns weak-evidence fallback.
+- If a provider call fails, the app surfaces the provider error in chat instead of crashing silently.
+- The rate limiter blocks requests after the configured local threshold.
 
 ## Demo Readiness
 
-- [Owner: Shared] The project demonstrates end-to-end flow from document loading to answer generation through the `Streamlit` demo UI.
-- [Owner: Shared] The project provides a notebook that exposes the same pipeline step by step for inspection and review.
-- [Owner: Shared] At least one demo scenario uses multiple documents or PDFs.
+- `Indexing & Review` can inspect corpus and retrieval behavior.
+- `Chat` can open previous local conversations.
+- At least one configured provider/model path works end to end.
 
-## Minimum Evaluation Set
-
-Create representative scenarios for:
-
-- factual question about one document
-- summary request over retrieved content
-- comparison-style question across documents or sections
-- source trace request
-- insufficient-context query
-- end-to-end indexing plus query demo
-
-## Recommended Metrics
-
-- retrieval `hit@k`
-- retrieval `recall@k`
-- maximum retrieved similarity
-- number of supporting chunks above the grounding threshold
-- groundedness score from manual review
-- source attribution accuracy
-- fallback precision and fallback recall
-- repeated-prompt consistency across `5` to `10` runs
-
-See [docs/evaluation/LLM_EVALUATION.md](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/docs/evaluation/LLM_EVALUATION.md:1) for the evaluation design.
+See [docs/evaluation/LLM_EVALUATION.md](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/docs/evaluation/LLM_EVALUATION.md:1) for metric design.

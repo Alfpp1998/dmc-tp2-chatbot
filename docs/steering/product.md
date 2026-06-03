@@ -2,43 +2,53 @@
 
 ## Product Name
 
-Document-Grounded Intelligent Chatbot
+AdAgent Copilot - Phase 1 RAG Chatbot
 
 ## Product Thesis
 
-The current project phase delivers a chatbot that answers user questions from a bounded document set using `LangChain + LLM + RAG`.
-The goal is to show a complete, explainable, and demo-ready system that combines retrieval, semantic search, and natural-language answer generation.
+This phase delivers a bounded, explainable chatbot for marketing-campaign knowledge.
+Its job is not to act like a general assistant.
+Its job is to answer from the indexed document corpus and refuse when evidence is weak.
 
-## Problem To Solve
+## Primary User Value
 
-Users often need fast answers from long documents, PDFs, or curated knowledge sources, but reading and searching them manually is slow and error-prone.
-The chatbot should reduce this friction by retrieving the most relevant passages and generating answers grounded in those sources.
+The product should help a reviewer:
 
-## Target Audience
+- inspect a curated PDF corpus
+- build or reuse a searchable local index
+- ask questions in Spanish about the indexed material
+- see which sources support the answer
+- detect when the system does not know enough to answer safely
 
-- course evaluators who need a clear technical demo
-- student builders who need an implementation-ready scope
-- end users who want document-based answers without manual searching
+## User-Facing Surface
 
-## Expected User Value
+The implementation currently exposes one Streamlit app with two responsibilities:
 
-- ask natural-language questions about a document collection
-- receive answers based on retrieved passages
-- inspect or reference the document source behind an answer
-- get a functional demo that shows LLM + RAG working end to end
+- `Indexing & Review`
+- `Chat`
 
-## Demo Expectation For This Phase
+This is a demo product, so the UI should optimize for explainability and reliability over feature breadth.
 
-The demo should prove five things:
+## Product Rules
 
-- documents can be loaded into the system
-- the system can chunk and index them
-- semantic retrieval finds relevant context
-- the LLM answers from that context
-- the app responds safely when context is weak or missing
+- Answers must be grounded in retrieved context.
+- The app must show enough source detail to support manual review.
+- Users should be able to change embedding settings during index review.
+- Users should be able to change answering provider and model during chat.
+- Conversations should persist locally to support a demo narrative.
+- Weak retrieval should produce fallback instead of speculation.
 
-## Future Roadmap
+## Non-Goals
 
-The repository may later evolve into AdAgent Copilot, a larger marketing decision-support system.
-That broader roadmap may include analytics, recommendation logic, richer workflows, and other business-facing capabilities.
-Those ideas are not part of the current contractual scope.
+- live web answers
+- general-purpose productivity assistant behavior
+- autonomous recommendations without document support
+- production-grade auth, quotas, or observability
+- multi-user backend infrastructure
+
+## Success Criteria For This Phase
+
+- A fresh user can index the default corpus and retrieve relevant chunks.
+- At least one answering provider can generate grounded answers end to end.
+- The app can explain failures through visible fallback or provider-error messages.
+- The documentation matches the real code paths and runtime configuration.

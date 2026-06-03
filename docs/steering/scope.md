@@ -2,37 +2,27 @@
 
 ## In Scope
 
-- document ingestion from a defined folder or file set
-- text chunking for retrieval
-- embeddings generation
-- vector index creation and storage
-- semantic retrieval with `LangChain`
-- grounded answer generation with an LLM
-- a simple demo UI or runnable interaction flow
-- architecture and technical documentation
-- README-level usability and execution guidance
-- basic handling of hallucination risk and unsupported queries
+- local PDF corpus ingestion from `data/corpus/knowledge_base/`
+- chunking with adjustable size and overlap
+- embeddings through local or API-based providers
+- local FAISS persistence and manifest validation
+- retrieval inspection in the UI
+- grounded answering through selectable providers
+- local session persistence and rate limiting
+- notebook and CLI support for demo and evaluation
 
-## Explicitly Out Of Scope
+## Out Of Scope
 
-- Rasa orchestration
-- DuckDB or SQL analytics
-- campaign scoring and recommendations
-- multi-armed bandits
-- live advertising platform APIs
-- unrestricted web search
-- multi-agent orchestration
-- production-grade deployment concerns beyond demo readiness
+- ingestion of arbitrary remote URLs
+- non-PDF loaders in the main phase 1 path
+- production deployment hardening
+- external database backends
+- agentic workflows
+- marketing optimization engines
+- automated source ingestion pipelines
 
-## Scope Rationale
+## Scope Notes
 
-This phase is intentionally narrow so the system can demonstrate real RAG behavior without being diluted by unrelated subsystems.
-The evaluation emphasizes an end-to-end chatbot with retrieval, generation, and a working prototype rather than a larger product platform.
-
-## Change Policy
-
-Classify all new requests before implementation:
-
-- `now`: required for the phase 1 chatbot delivery
-- `later`: aligned with the future AdAgent roadmap
-- `not now`: useful, but outside the current evaluation target
+- `data/corpus/guidelines/` exists in the repository but is not the default indexing path.
+- The app is single-user and local-first by design.
+- Evaluation exists as a script and benchmark file, not as a full automated test suite.

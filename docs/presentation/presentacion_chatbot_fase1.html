@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Presentación - Chatbot RAG Fase 1</title>
+    <style>
+      :root {
+        --bg: #f5efe6;
+        --bg-strong: #f0e5d8;
+        --panel: rgba(255, 252, 247, 0.88);
+        --text: #231b16;
+        --muted: #655247;
+        --accent: #ad3f30;
+        --accent-2: #d98d45;
+        --line: rgba(35, 27, 22, 0.12);
+        --shadow: 0 20px 60px rgba(60, 37, 22, 0.14);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        font-family: "Aptos", "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(217, 141, 69, 0.18), transparent 28%),
+          radial-gradient(circle at bottom right, rgba(173, 63, 48, 0.16), transparent 26%),
+          linear-gradient(135deg, #f7f1e8 0%, #f2e7d7 100%);
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .deck-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        padding: 24px;
+        gap: 18px;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .status {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .deck {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .slide {
+        display: none;
+        min-height: calc(100vh - 150px);
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .slide.active {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.8fr);
+      }
+
+      .slide--cover.active {
+        grid-template-columns: 1fr;
+      }
+
+      .slide-main {
+        padding: 56px 56px 44px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .slide-side {
+        background:
+          linear-gradient(180deg, rgba(173, 63, 48, 0.07), rgba(217, 141, 69, 0.12)),
+          var(--bg-strong);
+        border-left: 1px solid var(--line);
+        padding: 44px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .cover {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 64px;
+        background:
+          radial-gradient(circle at top right, rgba(217, 141, 69, 0.22), transparent 30%),
+          linear-gradient(145deg, rgba(255, 252, 247, 0.92), rgba(247, 239, 230, 0.95));
+      }
+
+      .cover-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 24px;
+        align-items: end;
+      }
+
+      h1,
+      h2 {
+        margin: 0;
+        line-height: 1.02;
+      }
+
+      h1 {
+        font-size: clamp(48px, 7vw, 86px);
+        max-width: 10ch;
+      }
+
+      h2 {
+        font-size: clamp(34px, 4.4vw, 54px);
+        max-width: 13ch;
+      }
+
+      p {
+        margin: 0;
+        line-height: 1.6;
+      }
+
+      .lead {
+        font-size: clamp(18px, 2vw, 24px);
+        color: var(--muted);
+        max-width: 46ch;
+      }
+
+      .accent-line {
+        width: 180px;
+        height: 6px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      }
+
+      .bullet-list {
+        display: grid;
+        gap: 16px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+
+      .bullet-list li {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        gap: 14px;
+        align-items: start;
+        font-size: clamp(18px, 2vw, 24px);
+        line-height: 1.45;
+      }
+
+      .bullet-list li::before {
+        content: "";
+        width: 12px;
+        height: 12px;
+        margin-top: 10px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        box-shadow: 0 0 0 5px rgba(173, 63, 48, 0.08);
+      }
+
+      .side-title {
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .side-card {
+        padding: 16px 18px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.58);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+      }
+
+      .side-card strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 16px;
+      }
+
+      .side-card p,
+      .side-card li {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .side-card ul {
+        margin: 0;
+        padding-left: 18px;
+        display: grid;
+        gap: 6px;
+      }
+
+      .flow {
+        display: grid;
+        gap: 12px;
+      }
+
+      .slide-main--architecture {
+        gap: 20px;
+      }
+
+      .architecture-canvas {
+        display: grid;
+        gap: 16px;
+        padding: 20px;
+        border-radius: 28px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(248, 243, 236, 0.95)),
+          rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      }
+
+      .architecture-row {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: 18px;
+        align-items: start;
+      }
+
+      .architecture-lane {
+        padding: 14px 16px;
+        border-radius: 18px;
+        background: rgba(173, 63, 48, 0.08);
+        border: 1px solid rgba(173, 63, 48, 0.14);
+      }
+
+      .architecture-lane strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 18px;
+        color: var(--accent);
+      }
+
+      .architecture-lane p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+
+      .architecture-track {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+      }
+
+      .arch-node {
+        position: relative;
+        padding: 16px 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+        min-height: 118px;
+      }
+
+      .arch-node::after {
+        content: "→";
+        position: absolute;
+        top: 50%;
+        right: -11px;
+        transform: translateY(-50%);
+        color: var(--accent);
+        font-size: 22px;
+        font-weight: 800;
+      }
+
+      .arch-node:last-child::after {
+        content: "";
+      }
+
+      .arch-node strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 15px;
+        color: var(--text);
+      }
+
+      .arch-node p {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.42;
+      }
+
+      .arch-node--accent {
+        background: linear-gradient(145deg, rgba(173, 63, 48, 0.1), rgba(217, 141, 69, 0.12));
+        border-color: rgba(173, 63, 48, 0.16);
+      }
+
+      .architecture-footer {
+        padding: 14px 16px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.68);
+        border: 1px dashed rgba(35, 27, 22, 0.16);
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .flow-step {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+        font-size: 15px;
+      }
+
+      .flow-arrow {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .metric {
+        padding: 18px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.66);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+      }
+
+      .metric .value {
+        font-size: 28px;
+        font-weight: 800;
+        color: var(--accent);
+      }
+
+      .metric .label {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 0 2px;
+      }
+
+      .progress {
+        flex: 1;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(35, 27, 22, 0.08);
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        transition: width 180ms ease;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        background: var(--text);
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: rgba(35, 27, 22, 0.08);
+        color: var(--text);
+      }
+
+      .footer-note {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .code-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .chip {
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: rgba(173, 63, 48, 0.08);
+        border: 1px solid rgba(173, 63, 48, 0.18);
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      .bullet-list--compact {
+        gap: 12px;
+      }
+
+      .bullet-list--compact li {
+        font-size: clamp(16px, 1.65vw, 20px);
+        line-height: 1.36;
+      }
+
+      .panel-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: -2px;
+        margin-left: 34px;
+      }
+
+      .panel-chip {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(35, 27, 22, 0.1);
+        color: var(--text);
+        font-weight: 700;
+        font-size: 15px;
+      }
+
+      .tool-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .tool-card {
+        padding: 18px 18px 16px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(35, 27, 22, 0.08);
+      }
+
+      .tool-card strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 18px;
+      }
+
+      .tool-card p {
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.45;
+      }
+
+      @media (max-width: 960px) {
+        .slide.active,
+        .cover-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .slide-side {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+
+        .slide-main,
+        .cover {
+          padding: 34px 26px 28px;
+        }
+
+        .metrics {
+          grid-template-columns: 1fr;
+        }
+
+        .tool-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .architecture-row {
+          grid-template-columns: 1fr;
+        }
+
+        .architecture-track {
+          grid-template-columns: 1fr;
+        }
+
+        .arch-node::after {
+          content: "↓";
+          top: auto;
+          bottom: -18px;
+          left: 50%;
+          right: auto;
+          transform: translateX(-50%);
+        }
+
+        .arch-node:last-child::after {
+          content: "";
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="deck-shell">
+      <div class="topbar">
+        <div>
+          <div class="eyebrow">Presentación Técnica</div>
+          <div class="status">Chatbot document-grounded con RAG, memoria conversacional y benchmark</div>
+        </div>
+        <div class="status" id="slideStatus">1 / 8</div>
+      </div>
+
+      <main class="deck" id="deck">
+        <section class="slide slide--cover active">
+          <div class="cover">
+            <div>
+              <div class="eyebrow">Proyecto Implementado</div>
+              <h1>AdAgent Copilot</h1>
+              <div class="accent-line"></div>
+              <p class="lead">
+                Chatbot inteligente basado en documentos, construido con <strong>Python + LangChain + RAG</strong>,
+                con recuperación semántica, guardrails de evidencia, memoria conversacional y evaluación reproducible.
+              </p>
+            </div>
+            <div class="cover-grid">
+              <div class="side-card">
+                <strong>Estado actual</strong>
+                <p>
+                  El repositorio ya implementa indexación con FAISS, interfaz Streamlit, answer chain grounded,
+                  chat persistente por usuario, rate limit local y benchmark ejecutable.
+                </p>
+              </div>
+              <div class="code-strip">
+                <span class="chip">LangChain</span>
+                <span class="chip">FAISS</span>
+                <span class="chip">Streamlit</span>
+                <span class="chip">Ollama</span>
+                <span class="chip">sentence-transformers</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">1. Problema a Resolver</div>
+            <h2>Responder preguntas útiles sobre un conjunto de documentos sin leerlos manualmente</h2>
+            <div class="accent-line"></div>
+            <ul class="bullet-list">
+              <li>Los usuarios necesitan respuestas rápidas sobre un corpus de PDFs y documentos curados.</li>
+              <li>La búsqueda manual es lenta, repetitiva y dificulta identificar la mejor fuente de evidencia.</li>
+              <li>Un chatbot útil debe responder en lenguaje natural, pero manteniendo trazabilidad hacia el documento origen.</li>
+            </ul>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Referencia del proyecto</div>
+            <div class="side-card">
+              <strong>Producto</strong>
+              <p>El objetivo es demostrar un sistema explicable y demo-ready, no solo una generación libre de texto.</p>
+            </div>
+            <div class="side-card">
+              <strong>Valor esperado</strong>
+              <ul>
+                <li>Preguntas en lenguaje natural</li>
+                <li>Respuesta grounded</li>
+                <li>Fuente visible y verificable</li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">2. Descripción Detallada del Problema</div>
+            <h2>El reto no es solo recuperar texto, sino decidir cuándo responder y cuándo no</h2>
+            <div class="accent-line"></div>
+            <ul class="bullet-list">
+              <li>La información está distribuida en múltiples documentos del corpus, con distintas temáticas y granularidades.</li>
+              <li>Una misma consulta puede requerir comparar fragmentos de varios archivos y páginas.</li>
+              <li>Si el modelo responde sin evidencia suficiente, aparecen alucinaciones o conclusiones no respaldadas.</li>
+              <li>Además de answering, la solución necesita chat, memoria acotada, persistencia y control de uso para una demo real.</li>
+            </ul>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Riesgos identificados</div>
+            <div class="side-card">
+              <strong>Riesgo técnico</strong>
+              <p>Retrieval débil puede empujar al LLM a inventar.</p>
+            </div>
+            <div class="side-card">
+              <strong>Riesgo de UX</strong>
+              <p>Sin memoria conversacional, la experiencia se reduce a preguntas aisladas.</p>
+            </div>
+            <div class="side-card">
+              <strong>Riesgo operativo</strong>
+              <p>Sin rate limit, una demo puede saturar providers o disparar costos.</p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">3. Justificación</div>
+            <h2>El problema elegido permite demostrar de forma clara el valor de un pipeline RAG completo</h2>
+            <div class="accent-line"></div>
+            <ul class="bullet-list">
+              <li>Se alinea con los objetivos del curso: retrieval, embeddings, grounding, generación y evaluación.</li>
+              <li>Es lo suficientemente concreto para ser medible y demo-friendly.</li>
+              <li>Permite separar componentes arquitectónicos y explicar cada decisión técnica.</li>
+              <li>Escala naturalmente hacia futuros asistentes de soporte a decisiones, como AdAgent Copilot.</li>
+            </ul>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Decisiones clave</div>
+            <div class="side-card">
+              <strong>Arquitectura</strong>
+              <p>Se eligió RAG para que el LLM sintetice, pero no invente el conocimiento base.</p>
+            </div>
+            <div class="side-card">
+              <strong>Vector store</strong>
+              <p>FAISS simplifica la demo local y evita infraestructura innecesaria.</p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">4. Propuesta de Solución</div>
+            <h2>Un chatbot grounded con indexación local, retrieval semántico y controles previos al LLM</h2>
+            <div class="accent-line"></div>
+            <ul class="bullet-list bullet-list--compact">
+              <li>Indexación de PDFs: carga, chunking configurable, embeddings y persistencia de índice FAISS.</li>
+              <li>Consulta: recuperación top-k, evaluación de evidencia y generación solo si el contexto es suficiente.</li>
+              <li>Interfaz en Streamlit con dos paneles principales para separar preparación del corpus y conversación.</li>
+              <li>Chat con memoria reciente, persistencia por usuario/sesión y rate limit local antes del provider call.</li>
+            </ul>
+            <div class="panel-row">
+              <div class="panel-chip">Indexing &amp; Review</div>
+              <div class="panel-chip">Chat</div>
+            </div>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Implementado en código</div>
+            <div class="side-card">
+              <strong>UI</strong>
+              <p><code>app/streamlit_app.py</code> ya maneja chat, conversaciones guardadas, slider de retrieval y visualización de fuentes.</p>
+            </div>
+            <div class="side-card">
+              <strong>Persistencia</strong>
+              <p>Las conversaciones se guardan bajo <code>data/conversations/</code> por usuario y session id.</p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main slide-main--architecture">
+            <div class="eyebrow">5. Arquitectura del Sistema</div>
+            <h2>Separación estricta entre trabajo de indexación y trabajo de consulta</h2>
+            <div class="accent-line"></div>
+            <div class="architecture-canvas">
+              <div class="architecture-row">
+                <div class="architecture-lane">
+                  <strong>Flujo de indexación</strong>
+                  <p>Prepara el corpus y deja el conocimiento listo para consulta posterior.</p>
+                </div>
+                <div class="architecture-track">
+                  <div class="arch-node">
+                    <strong>Corpus PDF</strong>
+                    <p>Conjunto acotado de documentos del dominio.</p>
+                  </div>
+                  <div class="arch-node">
+                    <strong>Loader + Splitter</strong>
+                    <p>Carga páginas y las divide en chunks configurables.</p>
+                  </div>
+                  <div class="arch-node">
+                    <strong>Embeddings</strong>
+                    <p>Convierte cada chunk en vector semántico.</p>
+                  </div>
+                  <div class="arch-node arch-node--accent">
+                    <strong>FAISS</strong>
+                    <p>Índice persistido con metadata para retrieval.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="architecture-row">
+                <div class="architecture-lane">
+                  <strong>Flujo de consulta</strong>
+                  <p>Recupera evidencia, aplica guardrails y solo luego genera la respuesta.</p>
+                </div>
+                <div class="architecture-track">
+                  <div class="arch-node">
+                    <strong>Chat UI</strong>
+                    <p>Usuario, memoria reciente y rate limit por sesión.</p>
+                  </div>
+                  <div class="arch-node">
+                    <strong>Retriever</strong>
+                    <p>Busca top-k chunks relevantes dentro del índice FAISS.</p>
+                  </div>
+                  <div class="arch-node">
+                    <strong>Evidence Check</strong>
+                    <p>Valida similitud mínima y supporting chunks antes del LLM.</p>
+                  </div>
+                  <div class="arch-node arch-node--accent">
+                    <strong>Answer Chain + LLM</strong>
+                    <p>Prompt grounded, respuesta con fuentes o fallback seguro.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="architecture-footer">
+                La decisión arquitectónica central es separar <strong>indexación</strong> y <strong>query-time</strong>.
+                Así el sistema puede depurar retrieval, controlar alucinaciones con evidence check y mantener una demo local explicable.
+              </div>
+            </div>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Subsistemas implementados</div>
+            <div class="side-card">
+              <ul>
+                <li><code>src/loaders/</code></li>
+                <li><code>src/splitters/</code></li>
+                <li><code>src/embeddings/</code></li>
+                <li><code>src/vectorstores/</code></li>
+                <li><code>src/retrievers/</code></li>
+                <li><code>src/chains/</code></li>
+                <li><code>src/chat/</code></li>
+              </ul>
+            </div>
+            <div class="side-card">
+              <strong>Guardrails</strong>
+              <p>El evidence check detiene la respuesta cuando los chunks no alcanzan el umbral configurado.</p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">6. Herramientas y Tecnologías</div>
+            <h2>Stack modular orientado a claridad, local-first y facilidad de evaluación</h2>
+            <div class="accent-line"></div>
+            <div class="tool-grid">
+              <div class="tool-card">
+                <strong>Python</strong>
+                <p>Lenguaje principal para la implementación del pipeline y la app.</p>
+              </div>
+              <div class="tool-card">
+                <strong>LangChain</strong>
+                <p>Orquesta retrieval, grounding y generación de respuestas.</p>
+              </div>
+              <div class="tool-card">
+                <strong>FAISS</strong>
+                <p>Vector store local persistente para búsqueda semántica.</p>
+              </div>
+              <div class="tool-card">
+                <strong>sentence-transformers</strong>
+                <p>Embeddings locales para indexación y consulta del corpus.</p>
+              </div>
+              <div class="tool-card">
+                <strong>Streamlit</strong>
+                <p>UI de demo con panel de indexación, review y experiencia de chat.</p>
+              </div>
+              <div class="tool-card">
+                <strong>Ollama / OpenAI / Qwen</strong>
+                <p>Providers de answering según disponibilidad y configuración del entorno.</p>
+              </div>
+              <div class="tool-card">
+                <strong>Scripts de benchmark</strong>
+                <p>Runner para medir retrieval, fallback y consistencia básica.</p>
+              </div>
+              <div class="tool-card">
+                <strong>Pydantic</strong>
+                <p>Validación de settings para indexación, retrieval y experiencia de chat.</p>
+              </div>
+            </div>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Métricas disponibles</div>
+            <div class="metrics">
+              <div class="metric">
+                <div class="value">hit@k</div>
+                <div class="label">Recuperación correcta de al menos una fuente esperada</div>
+              </div>
+              <div class="metric">
+                <div class="value">recall@k</div>
+                <div class="label">Cobertura de fuentes esperadas en el retrieval</div>
+              </div>
+              <div class="metric">
+                <div class="value">consistency</div>
+                <div class="label">Estabilidad básica entre respuestas repetidas</div>
+              </div>
+              <div class="metric">
+                <div class="value">fallback</div>
+                <div class="label">Capacidad de negarse cuando la evidencia es insuficiente</div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="slide">
+          <div class="slide-main">
+            <div class="eyebrow">7. Conclusiones y Posibles Mejoras</div>
+            <h2>El sistema ya es demostrable y explicable, pero todavía puede profundizar en evaluación y producto</h2>
+            <div class="accent-line"></div>
+            <ul class="bullet-list">
+              <li>La solución ya permite indexar, recuperar y responder preguntas grounded sobre un corpus acotado.</li>
+              <li>Se implementaron guardrails por evidencia, memoria conversacional, persistencia local y rate limit por sesión.</li>
+              <li>También existe un benchmark ejecutable para retrieval y consistencia básica de generación.</li>
+              <li>El diseño actual es modular y deja abierta la evolución hacia mejores métricas, autenticación real y UI más rica.</li>
+            </ul>
+          </div>
+          <aside class="slide-side">
+            <div class="side-title">Mejoras futuras</div>
+            <div class="side-card">
+              <ul>
+                <li>Groundedness automatizado más fino</li>
+                <li>Source attribution score más robusto</li>
+                <li>Gestión avanzada de conversaciones</li>
+                <li>Autenticación real y control de acceso</li>
+                <li>Visualización más rica de métricas y fuentes</li>
+              </ul>
+            </div>
+            <div class="footer-note">
+              Navegación: flechas del teclado, botones o barra espaciadora.
+            </div>
+          </aside>
+        </section>
+      </main>
+
+      <div class="toolbar">
+        <div class="progress">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="controls">
+          <button class="secondary" id="prevBtn" type="button">Anterior</button>
+          <button id="nextBtn" type="button">Siguiente</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const slideStatus = document.getElementById("slideStatus");
+      const progressBar = document.getElementById("progressBar");
+      let currentIndex = 0;
+
+      function renderSlide(index) {
+        currentIndex = Math.max(0, Math.min(index, slides.length - 1));
+        slides.forEach((slide, idx) => slide.classList.toggle("active", idx === currentIndex));
+        slideStatus.textContent = `${currentIndex + 1} / ${slides.length}`;
+        progressBar.style.width = `${((currentIndex + 1) / slides.length) * 100}%`;
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === slides.length - 1;
+      }
+
+      prevBtn.addEventListener("click", () => renderSlide(currentIndex - 1));
+      nextBtn.addEventListener("click", () => renderSlide(currentIndex + 1));
+
+      document.addEventListener("keydown", (event) => {
+        if (["ArrowRight", "PageDown", " "].includes(event.key)) {
+          event.preventDefault();
+          renderSlide(currentIndex + 1);
+        }
+        if (["ArrowLeft", "PageUp"].includes(event.key)) {
+          event.preventDefault();
+          renderSlide(currentIndex - 1);
+        }
+        if (event.key === "Home") {
+          renderSlide(0);
+        }
+        if (event.key === "End") {
+          renderSlide(slides.length - 1);
+        }
+      });
+
+      renderSlide(0);
+    </script>
+  </body>
+</html>
