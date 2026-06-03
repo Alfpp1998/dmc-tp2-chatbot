@@ -74,7 +74,7 @@ Parcialmente implementado o todavía centrado en documentación:
 - `scripts/index_knowledge_base.py`: construir o refrescar el índice local
 - `scripts/query_knowledge_base.py`: inspeccionar resultados de retrieval desde la línea de comandos
 
-## Guardrails
+Recommended environment: `Python 3.10+`
 
 La estrategia actual de guardrails es intencionalmente simple y centrada en retrieval:
 
@@ -118,7 +118,7 @@ Dimensiones de evaluación recomendadas:
 Benchmark ejecutable:
 
 ```bash
-python scripts/evaluate_chatbot.py
+python scripts/index_knowledge_base.py --force
 ```
 
 ## Ejecutar la app
@@ -207,7 +207,7 @@ Abra la URL local que indique Streamlit, normalmente `http://localhost:8501`.
 
 ## Notas sobre proveedores
 
-Embeddings:
+Run retrieval plus generation evaluation:
 
 - modelo local predeterminado de embeddings: `BAAI/bge-m3`
 - modelo local alternativo de embeddings: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`

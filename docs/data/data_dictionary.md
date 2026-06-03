@@ -2,36 +2,41 @@
 
 ## Purpose
 
-Document the canonical metadata and chunk structure for the phase 1 chatbot corpus.
+Describe the metadata fields that the current implementation actually produces and relies on.
 
-## Canonical Document Fields
+## Loaded Document Metadata
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `document_id` | text | stable internal identifier for a loaded document |
-| `source_path` | text | original file path or source reference |
-| `title` | text | display-friendly document title |
-| `source_type` | text | file type or loader category such as `pdf` or `markdown` |
-| `metadata` | object | additional loader metadata such as page or section |
-
-## Canonical Chunk Fields
+Fields normalized by [src/loaders/pdf_loader.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/loaders/pdf_loader.py:1):
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `chunk_id` | text | stable identifier for a chunk |
-| `document_id` | text | parent document identifier |
-| `chunk_text` | text | chunk content used for embedding and retrieval |
-| `chunk_index` | integer | sequential position of the chunk within the document |
-| `embedding_model` | text | embedding model used at indexing time |
-| `vector_backend` | text | vector store backend used for indexing |
+| `source_path` | `str` | original PDF path reported by the loader |
+| `document_name` | `str` | file name used for display and source labels |
+| `document_id` | `str` | stem of the source file, used as the base for chunk IDs |
+| `source_type` | `str` | currently always `pdf` |
+| `corpus_group` | `str` | currently `knowledge_base` |
+| `page` | `int` | page number when provided by the PDF loader |
 
-## Metadata Expectations
+The raw LangChain loader metadata may include additional fields and is preserved.
 
-- preserve enough metadata to trace a chunk back to its source
-- include page numbers when available for PDF-based sources
-- keep source names stable enough for answer citation
+## Chunk Metadata
 
-## Template Notes
+Fields added by [src/splitters/recursive.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/splitters/recursive.py:1):
 
-If the final corpus is not yet fixed, new sources should still be normalized to the field set above.
-Additional metadata is allowed as long as the canonical fields remain present.
+| Field | Type | Description |
+| --- | --- | --- |
+| `chunk_index` | `int` | zero-based sequence number within a document |
+| `chunk_id` | `str` | stable ID in the form `<document_id>-chunk-0000` |
+
+Chunks also retain document-level metadata such as `document_name`, `document_id`, and `page`.
+
+## Derived Retrieval Fields
+
+Fields exposed logically by [src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1):
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `str` | chunk content returned to the caller |
+| `score` | `float \| None` | raw FAISS similarity score |
+| `similarity` | `float \| None` | bounded score in `[-1.0, 1.0]` |
+| `source_label` | `str` | human-readable label such as `file.pdf, page 3` |

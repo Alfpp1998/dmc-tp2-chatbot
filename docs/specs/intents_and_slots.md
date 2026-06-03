@@ -2,72 +2,59 @@
 
 ## Purpose
 
-This file does not define Rasa intents.
-It defines the interaction types the phase 1 chatbot must handle in a document-grounded setting.
+This document describes the interaction shapes the current chatbot should handle.
+It is not a Rasa intent file.
 
-## Canonical Interaction Types
+## Supported Interaction Types
 
 ### `factual_question_from_docs`
 
-The user asks for a direct answer supported by the indexed documents.
+Ask for a fact that should be answerable from the indexed corpus.
 
 Examples:
 
-- What does this document say about climate change?
-- Who is the intended audience of this report?
-- What is the main conclusion of the paper?
+- `Que es el CTR y como se interpreta dentro de una campana?`
+- `Que canal conviene priorizar para awareness?`
 
 ### `summary_request`
 
-The user asks for a concise summary of one document or a retrieved theme.
+Ask for a summary based on the retrieved passages.
 
 Examples:
 
-- Summarize this PDF
-- Give me the main points of the report
-- What are the key takeaways from these documents?
+- `Resume lo mas importante del documento recuperado.`
+- `Dame los puntos clave sobre ROI en este corpus.`
 
-### `compare_passages_or_themes`
+### `comparison_question`
 
-The user asks to compare retrieved ideas, sections, or topics across documents.
+Ask to compare channels, segments, strategies, or documents using retrieved evidence.
 
 Examples:
 
-- Compare the recommendations in both documents
-- How do these two sections differ?
-- What themes appear in common across the PDFs?
+- `Compara Instagram vs Twitter en ROI.`
+- `Que diferencias hay entre los segmentos Fashion y Technology?`
 
 ### `source_trace_request`
 
-The user asks where an answer came from or wants source metadata.
+Ask for traceability of the answer.
 
 Examples:
 
-- Which document says that?
-- Show me the source
-- What file did you use for this answer?
+- `De que documento sale eso?`
+- `Muestrame la fuente.`
 
-### `unsupported_or_out_of_scope_query`
+### `insufficient_context_or_out_of_scope`
 
-The user asks something that cannot be answered from the indexed corpus or from the current system capabilities.
+Ask for information that is not in the corpus or not supported by the retrieved evidence.
 
 Examples:
 
-- Search the live web for more information
-- Predict tomorrow's events from this report
-- Give me an answer without using the documents
+- `Cual sera el clima en Lima manana?`
+- `Busca esto en internet.`
 
 ## Interaction Rules
 
-- factual answers must be grounded in retrieved context
-- summary answers must stay faithful to retrieved passages
-- comparison answers must rely on retrieved evidence from each side being compared
-- source trace answers should expose document names or metadata when available
-- unsupported requests should produce a safe fallback
-
-## Minimal Conversation Patterns
-
-- ask a question, retrieve context, answer
-- ask for a summary after retrieval
-- ask where the answer came from
-- ask something unsupported and receive a bounded response
+- The system may answer only from retrieved context.
+- If evidence is weak, the correct behavior is fallback, even if the request shape is otherwise valid.
+- Source traceability should come from retrieved chunk metadata, not invented citations.
+- Recent chat history may influence phrasing, but not override the retrieval guardrail.

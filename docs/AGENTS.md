@@ -2,72 +2,54 @@
 
 ## Purpose
 
-This `docs/` tree is the source of truth for the course-delivery version of the project.
-The current implementation target is a document-grounded chatbot built with `Python + LangChain + LLM + RAG`.
+`docs/` is the reference set for the current repository state.
+This phase delivers a document-grounded chatbot implemented with `Python + LangChain + FAISS + Streamlit`.
 
-## Current Product Definition
+## What Is Implemented Now
 
-Phase 1 is not the full AdAgent Copilot vision.
-It is a narrower but complete chatbot that can:
+The current codebase already supports:
 
-- load and process documents
-- create embeddings and a searchable vector index
-- retrieve relevant passages for a user question
-- generate grounded answers from retrieved context
-- reuse a persisted local index when it is still valid
-- expose a demo flow that proves the end-to-end system works
+- PDF ingestion from `data/corpus/knowledge_base/`
+- recursive chunking with configurable `chunk_size` and `chunk_overlap`
+- embeddings through `sentence-transformers` or `OpenAI`
+- persisted `FAISS` indexes with manifest-based validity checks
+- retrieval with source metadata and similarity scores
+- grounded answer generation through a provider-agnostic chat layer
+- safe fallback when retrieval evidence is weak
+- local chat history persistence by user and session
+- a demo-level sliding-window chat rate limiter
+- a `Streamlit` UI split into `Indexing & Review` and `Chat`
+- CLI scripts for indexing, retrieval inspection, and evaluation
 
-## Mandatory Stack For This Phase
+## Required Architectural Constraints
 
-- `Python` as the main language
-- `LangChain` as the orchestration framework
-- `FAISS` as the phase 1 vector store
-- a provider-agnostic answering layer
-- `Qwen` as the default answering provider for phase 1
-- `OpenAI` as an additional answering provider
-- embeddings plus a vector store for semantic retrieval
-- support for both API-based and local embedding options
-- `Streamlit` as the main demo UI for the final presentation
-- a `notebook` for step-by-step inspection and validation
-- `Pydantic` for validating user-editable configuration
+- `LangChain` remains required in this phase.
+- Retrieved context is the only approved knowledge source for generated answers.
+- Retrieval and generation stay separated in code and documentation.
+- The answering layer stays provider-agnostic behind `src/llms/base.py`.
+- `FAISS` is the active vector backend for the phase 1 implementation.
+- Changing corpus contents, embedding provider, embedding model, `chunk_size`, or `chunk_overlap` invalidates the stored index manifest.
+- The demo must prefer bounded fallback over unsupported guessing.
 
-## Non-Negotiable Constraints
+## Supported Providers In The Current Code
 
-- `LangChain` is required in this phase.
-- Retrieved documents are the source of truth for answers.
-- The assistant must not invent facts not supported by retrieved context.
-- Retrieval and generation must remain separable in the architecture.
-- The answer chain must stay provider-agnostic.
-- Answering providers are API-based only in the current phase.
-- Local embeddings are allowed, but local answering providers are out of scope.
-- Changing the embedding provider or embedding model requires reindexing.
-- The project must stay simple enough to demo and explain clearly.
+- embeddings: `sentence_transformers`, `openai`
+- answering: `qwen`, `openai`, `huggingface_local`, `ollama`
 
-## Explicitly Out Of Scope For Phase 1
+`qwen` is still the default answering provider in the catalog, but local answering providers are also implemented and supported by the app.
 
-- Rasa-based orchestration
-- DuckDB analytics
-- marketing recommendation engines
-- multi-armed bandits
-- unrestricted web search
-- multi-agent decomposition
+## Out Of Scope For This Phase
 
-## Relationship To AdAgent Copilot
+- web search
+- recommendation engines
+- analytics dashboards
+- multi-agent orchestration
+- production auth and multi-tenant deployment
+- automated policy engines beyond retrieval-strength fallback
 
-The broader AdAgent Copilot concept remains the long-term direction of the repository.
-For this course delivery, it should be treated only as future evolution.
-No current implementation decision should depend on later analytics or recommendation features.
+## Documentation Norms
 
-## Working Norms For Codex
-
-- Read `steering/` before making architecture or code decisions.
-- Read `specs/` before generating implementation tasks.
-- Preserve `LangChain` as a required dependency in all current-phase docs.
-- Preserve `FAISS` as the default vector store for phase 1.
-- Preserve the split between `Indexing & Review` and `Chat`.
-- Keep the user-facing UI limited to safe demo controls.
-- Keep provider and model selection scoped correctly:
-  - embeddings are selected in `Indexing & Review`
-  - answering providers and models are selected in `Chat`
-- Prefer modular design that improves on `example/TallerLCH` without changing the product scope.
-- If a requested feature belongs to the future AdAgent roadmap, mark it as out of current scope.
+- Prefer describing the implemented system, not a hypothetical future layout.
+- When docs mention UI controls, they must match the controls in [app/streamlit_app.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/app/streamlit_app.py:1).
+- When docs mention runtime configuration, they must match [src/config/settings.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/config/settings.py:1) and [.env.example](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/.env.example:1).
+- When docs mention metadata, they must match the normalized fields produced by [src/loaders/pdf_loader.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/loaders/pdf_loader.py:1) and [src/splitters/recursive.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/splitters/recursive.py:1).

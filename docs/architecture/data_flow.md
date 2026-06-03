@@ -2,82 +2,104 @@
 
 ## Indexing Flow
 
-### 1. Load
+### 1. Load PDFs
 
-The system reads documents from a configured directory, file list, or other bounded input source.
-Each document is normalized into a LangChain-compatible document object with source metadata.
+The app and CLI scripts read the default corpus from `data/corpus/knowledge_base/`.
+[src/loaders/pdf_loader.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/loaders/pdf_loader.py:1) uses `PyPDFDirectoryLoader` recursively and normalizes metadata per page.
 
-### 2. Split
+### 2. Split Into Chunks
 
-Documents are divided into chunks using a text splitter.
-Chunk size and overlap should be configurable and chosen to balance retrieval quality and context density.
+[src/splitters/recursive.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/splitters/recursive.py:1) splits loaded pages with configurable:
+
+- `chunk_size`
+- `chunk_overlap`
+
+Each chunk receives a stable `chunk_id` derived from the parent `document_id`.
 
 ### 3. Embed
 
-Each chunk is transformed into a vector using the configured embedding model.
-The embedding provider must be documented and reproducible.
-Embedding providers may be API-based or local in the current phase.
+[src/embeddings/factory.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/embeddings/factory.py:1) creates the selected embedding backend.
 
-### 4. Store
+Current options:
 
-Chunk vectors and metadata are written to the vector index.
-The stored metadata should include enough information to trace an answer back to document origin.
-The persisted `FAISS` artifact should also record which embedding provider and embedding model were used to create it.
+- `sentence_transformers`
+- `openai`
 
-### 5. Reuse Or Rebuild
+### 4. Build And Persist FAISS
 
-If a valid persisted `FAISS` index already exists for the selected corpus and indexing configuration, the app should reload it.
-If the corpus or key indexing parameters changed, the app should rebuild the index instead.
+[src/vectorstores/faiss_store.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/vectorstores/faiss_store.py:1) writes:
+
+- FAISS index files under `data/indexes/faiss/knowledge_base/`
+- `manifest.json` with corpus hash and indexing configuration
+
+### 5. Reuse When Valid
+
+Before rebuilding, the pipeline compares the current settings to the stored manifest.
+The index is reused only when all relevant inputs still match:
+
+- `corpus_path`
+- `corpus_hash`
+- `embedding_provider`
+- `embedding_model`
+- `chunk_size`
+- `chunk_overlap`
 
 ## Query Flow
 
-### 1. Receive Query
+### 1. Capture User Input
 
-The user sends a natural-language question through the `Streamlit` demo UI or runs the same flow step by step in the review notebook.
-In the `Chat` panel, the user also selects an answering provider and then a provider-scoped model from the curated catalog.
+The `Chat` tab stores the user turn in session state and persisted conversation history.
 
-### 2. Retrieve Context
+### 2. Apply Local Session Controls
 
-The retriever converts the query into a vector and returns the top relevant chunks from the index.
-The retrieval result should include source metadata and similarity score when available.
+Before provider generation, the app checks:
 
-### 3. Apply Session Controls
+- the sliding-window rate limit
+- recent history to inject into the prompt
 
-Before generation, the chat flow may apply:
+### 3. Retrieve Chunks
 
-- recent conversation memory for the active session
-- a local rate limit for chat submissions
+The query is run against the FAISS index with `top_k` retrieval.
+The current chat flow uses a fresh `IndexingSettings()` instance and `RetrievalSettings(top_k=4)`.
 
-### 4. Ground The Prompt
+### 4. Score Evidence
 
-The application builds a prompt containing:
+[src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1) computes:
 
+- `max_similarity`
+- `supporting_chunks`
+- `has_sufficient_evidence`
+
+This is the gating step before answer generation.
+
+### 5. Build Grounded Prompt
+
+If evidence is sufficient, the app formats:
+
+- conversation history lines
 - the user question
-- recent conversation state when available
-- the retrieved passages
-- instructions that limit the answer to available context
+- retrieved context blocks labeled by source
+- system instructions in Spanish
 
-### 5. Generate Answer
+### 6. Generate Or Fallback
 
-The selected answering provider produces an answer from the grounded prompt.
-If the retrieved evidence is weak or insufficient, the system should say so instead of inventing information.
+- If evidence is insufficient, the system returns a bounded fallback.
+- If evidence is sufficient, the selected provider generates the answer.
+- If the provider call fails, the app returns the error as an assistant message.
 
-### 6. Return Response
+### 7. Persist Response
 
-The final response should include:
+The assistant turn is stored with metadata including:
 
-- the answer
-- optional source references or document names
-- a safe fallback message when the context is not enough
+- `sources`
+- `insufficient_context`
+- `selected_provider`
+- `selected_model`
+- optional `provider_error`
 
 ## Guardrails
 
-- answer from retrieved context whenever possible
-- explicitly acknowledge insufficient evidence
-- do not invent facts absent from the source material
-- do not silently reuse an index built with different embedding settings
-
-## Phase Boundary
-
-This flow covers the current RAG chatbot only.
-Advanced conversational orchestration, production authentication, business analytics, and recommendation loops are deferred to future work.
+- Retrieval evidence gates generation.
+- Answers are instructed to use only retrieved context.
+- Stored index reuse is blocked when the manifest no longer matches.
+- The UI can display raw retrieved chunks for manual inspection.

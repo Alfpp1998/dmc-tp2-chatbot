@@ -1,140 +1,110 @@
-# Recommended Project Structure
+# Current Project Structure
 
 ## Purpose
 
-This document defines the recommended folder hierarchy for the phase 1 chatbot project.
-The goal is to keep ingestion, indexing, retrieval, demo assets, and documentation clearly separated.
+This document reflects the structure that exists in the repository today.
+It is not a proposed redesign.
 
-## Proposed Structure
+## Current Structure
 
 ```text
 dmc-tp2-chatbot/
 ├── README.md
 ├── requirements.txt
 ├── .env.example
+├── app/
+│   └── streamlit_app.py
+├── data/
+│   └── corpus/
+│       ├── guidelines/
+│       ├── knowledge_base/
+│       └── Social_Media_Advertising.csv
 ├── docs/
-│   ├── AGENTS.md
-│   ├── corpus_candidates.md
-│   ├── project_structure.md
 │   ├── architecture/
 │   ├── data/
 │   ├── evaluation/
+│   ├── presentation/
 │   ├── specs/
-│   ├── steering/
-│   └── .agents/
-├── data/
-│   ├── corpus/
-│   │   ├── project/
-│   │   ├── official_sources/
-│   │   └── papers/
-│   ├── indexes/
-│   │   └── faiss/
-│   └── processed/
+│   └── steering/
 ├── notebooks/
-│   ├── 01_load_and_inspect.ipynb
-│   ├── 02_chunk_and_embed.ipynb
-│   ├── 03_retrieval_checks.ipynb
-│   └── 04_end_to_end_review.ipynb
-├── app/
-│   ├── streamlit_app.py
-│   ├── config.py
-│   └── ui/
-│       ├── indexing_review.py
-│       └── chat.py
+│   └── 01_rag_pipeline_walkthrough.ipynb
+├── scripts/
+│   ├── evaluate_chatbot.py
+│   ├── generate_presentation_pptx.py
+│   ├── index_knowledge_base.py
+│   └── query_knowledge_base.py
 ├── src/
-│   ├── config/
-│   │   ├── app_settings.py
-│   │   ├── indexing_settings.py
-│   │   └── retrieval_settings.py
-│   │   └── embedding_settings.py
-│   ├── llms/
-│   │   ├── base.py
-│   │   ├── factory.py
-│   │   ├── openai_provider.py
-│   │   └── qwen_provider.py
-│   ├── loaders/
-│   ├── splitters/
-│   ├── embeddings/
-│   ├── vectorstores/
-│   ├── retrievers/
 │   ├── chains/
+│   ├── chat/
+│   ├── config/
+│   ├── embeddings/
+│   ├── llms/
+│   ├── loaders/
 │   ├── prompts/
-│   └── utils/
-├── tests/
-│   ├── test_loaders.py
-│   ├── test_splitters.py
-│   ├── test_retrieval.py
-│   └── test_end_to_end.py
-└── example/
-    └── TallerLCH/
+│   ├── retrievers/
+│   ├── splitters/
+│   └── vectorstores/
+├── example/
+│   └── TallerLCH/
+└── archive/
 ```
 
 ## Folder Intent
 
-### `docs/`
-
-Project source of truth for scope, architecture, requirements, prompts, evaluation, and team guidance.
-
-### `data/corpus/`
-
-Local document corpus used for ingestion and chunking.
-
-- `project/`: repo-owned documents and internal specifications
-- `official_sources/`: curated external docs such as Google Ads or Meta documentation
-- `papers/`: optional academic papers
-
-### `data/indexes/faiss/`
-
-Persisted `FAISS` artifacts for local retrieval.
-
-### `data/processed/`
-
-Optional intermediate artifacts such as normalized text extracts, chunk manifests, or metadata exports.
-
-### `notebooks/`
-
-Step-by-step review interface for manual inspection and debugging.
-These notebooks should mirror the main pipeline in transparent stages.
-
 ### `app/`
 
-Main demo interface, with `Streamlit` as the primary UI.
-The recommended top-level split is:
+Contains the demo UI in [streamlit_app.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/app/streamlit_app.py:1).
+The app is a single-file Streamlit surface with two tabs:
 
-- `Indexing & Review`: configure corpus, choose embeddings, launch indexing, inspect chunks and retrieval
-- `Chat`: choose the answering provider, pick a provider-scoped model, and ask questions against the active index
-
-`Streamlit` should handle rendering and user interaction, while configuration validation should be delegated to `Pydantic` models in the application core.
+- `Indexing & Review`
+- `Chat`
 
 ### `src/`
 
-Core application logic, organized by responsibility instead of by notebook or experiment.
+Contains the application core:
 
-Suggested responsibilities:
+- `config/`: typed settings and provider/model catalogs
+- `loaders/`: PDF ingestion and metadata normalization
+- `splitters/`: chunk generation
+- `embeddings/`: embedding factory and wrappers
+- `vectorstores/`: FAISS persistence and manifest validation
+- `retrievers/`: retrieval and evidence scoring
+- `prompts/`: grounded prompt templates
+- `chains/`: answer generation over retrieved context
+- `llms/`: provider interface plus provider adapters
+- `chat/`: local conversation persistence and rate limiting
 
-- `config/`: `Pydantic` models for user-editable and internal settings
-- `llms/`: provider-agnostic answering layer and provider adapters
-- `llms/` should also contain the curated provider-to-model catalog used by the chat UI
-- `embeddings/`: provider-agnostic embedding layer, including API-based and local embedding options
-- `loaders/`: document ingestion
-- `splitters/`: chunking logic
-- `vectorstores/`: FAISS persistence and loading
-- `retrievers/`: retrieval behavior
-- `chains/`: grounded answering logic
-- `prompts/`: prompt templates
-- `utils/`: shared helpers
+### `scripts/`
 
-### `tests/`
+Operational helpers:
 
-Automated checks for loading, chunking, retrieval, and end-to-end behavior.
+- `index_knowledge_base.py`: build or refresh the FAISS index
+- `query_knowledge_base.py`: inspect retrieval from the CLI
+- `evaluate_chatbot.py`: run retrieval and optional generation benchmarks
+- `generate_presentation_pptx.py`: presentation artifact generation
+
+### `data/`
+
+Runtime and corpus assets:
+
+- `data/corpus/knowledge_base/`: main indexed PDF corpus for the chatbot
+- `data/corpus/guidelines/`: additional PDF set kept separately from the default corpus path
+- `data/indexes/`: persisted FAISS artifacts created at runtime
+- `data/conversations/`: chat history storage created at runtime
+- `data/processed/`: evaluation outputs created at runtime
+
+### `notebooks/`
+
+Manual walkthroughs and inspection flows.
+The main notebook is [01_rag_pipeline_walkthrough.ipynb](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/notebooks/01_rag_pipeline_walkthrough.ipynb:1).
+
+### `docs/`
+
+Product, architecture, specs, evaluation, and presentation support material for the current phase.
 
 ## Structural Rules
 
-- keep source documents separate from generated artifacts
-- keep notebooks for inspection, not as the only implementation location
-- keep `Streamlit` app code separate from pipeline logic
-- keep UI state and configuration validation separate
-- keep corpus organization stable so indexing scripts remain predictable
-- treat indexing as a reusable preparation step, not as mandatory full rebuild on each app start
-- keep provider-specific answering code behind a common interface
-- treat embedding changes as index-invalidating events
+- Keep `app/` thin and push business logic into `src/`.
+- Treat `data/indexes/`, `data/conversations/`, and `data/processed/` as generated artifacts.
+- Do not document folders that do not exist unless they are explicitly planned and marked as future work.
+- If the app remains single-file, docs should say so instead of describing a split UI module layout that has not been implemented.

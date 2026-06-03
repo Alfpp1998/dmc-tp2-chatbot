@@ -1,102 +1,42 @@
 # RAG Pipeline Specification
 
-## Goal
+## Purpose
 
-Provide grounded answers over a bounded document corpus using `LangChain`, embeddings, semantic retrieval, and LLM-based synthesis.
+Describe the concrete RAG flow implemented in the repository.
 
-## Approved Source Types
+## Indexing Sequence
 
-- PDF files
-- Markdown documents
-- plain text documents
-- other file types only if a loader is explicitly documented
+1. Read indexing settings from [src/config/settings.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/config/settings.py:1).
+2. Create embeddings through [src/embeddings/factory.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/embeddings/factory.py:1).
+3. If the current manifest matches, load the persisted FAISS index.
+4. Otherwise load PDFs, split documents, and build a new index.
+5. Save both FAISS artifacts and `manifest.json`.
 
-## Corpus Rules
+## Retrieval Sequence
 
-- every source must have a stable document identifier
-- every source must preserve path or origin metadata
-- the phase 1 chatbot answers only from indexed documents
-- the recommended ingestion pattern is to read from a local corpus folder inside the project workspace
-- arbitrary live-web ingestion is out of scope
+1. Run `similarity_search_with_score`.
+2. Convert raw results into `RetrievedChunk` objects.
+3. Expose `source_label` and normalized `similarity`.
+4. Compute evidence summary for gating.
 
-## Recommended Local Storage Layout
+## Generation Sequence
 
-- `data/corpus/project/` for project-owned documents
-- `data/corpus/official_sources/` for curated external documentation
-- `data/corpus/papers/` for optional research papers
-- `data/indexes/faiss/` for persisted FAISS artifacts
+1. If no chunks are retrieved, return insufficient-context fallback.
+2. If chunks are retrieved but evidence is weak, return weak-evidence fallback.
+3. Otherwise format the retrieved context and recent chat history.
+4. Call the selected chat provider.
+5. Return answer plus source metadata.
 
-## Index Lifecycle
+## Guardrail Contract
 
-- build the index the first time the corpus is prepared
-- reload the existing `FAISS` artifact on normal app startup when it is still valid
-- rebuild the index only when the corpus or key indexing parameters change
+Generation is allowed only when:
 
-Examples of reindex triggers:
+- there is at least one retrieved similarity score
+- `max_similarity >= min_similarity`
+- `supporting_chunks >= min_supporting_chunks`
 
-- new documents added
-- documents removed or replaced
-- `chunk_size` changed
-- `chunk_overlap` changed
-- embedding model changed
-- embedding provider changed
+## Current Implementation References
 
-## Chunking Strategy
-
-- default strategy: recursive character splitting
-- chunk size should be configurable
-- chunk overlap should be configurable
-- chunks should preserve enough local meaning for retrieval-based answering
-
-## Embedding Providers
-
-- OpenAI embeddings are supported
-- local `sentence-transformers` embeddings are supported
-- HuggingFace-oriented embeddings are supported when practical
-- the configured provider and model must be recorded in index metadata or runtime configuration
-- embedding provider and model selection should come from a curated catalog in the app
-- local embedding providers do not require an API key, but still require explicit model selection
-
-## Embedding Considerations
-
-- changing embeddings changes the vector space and invalidates the previous index
-- a persisted `FAISS` artifact must be associated with the embedding provider and embedding model used to create it
-- local embeddings may reduce API cost, but they can increase local runtime during indexing
-- retrieval quality should be evaluated again whenever the embedding model changes
-
-## Answering Providers
-
-- `Qwen` is the default answering provider for phase 1
-- `OpenAI` is a supported additional provider
-- the answer chain should resolve the active provider through a provider abstraction layer
-- provider availability should be derived from configured API credentials
-- changing the answering provider should not require changes to chunking, indexing, or retrieval
-- local answering providers are out of scope for the current phase
-
-## Vector Store
-
-- `FAISS` is the assumed vector store for phase 1
-- the vector backend must work with the `LangChain` pipeline
-- the main reason for using `FAISS` is local simplicity, low setup cost, and stable demo behavior
-- other vector backends may be considered later, but they are not the current assumption
-
-## Retrieval Defaults
-
-- default `top_k`: 4
-- retrieval results should include score when available
-- retrieval results should include document and chunk metadata
-- `top_k` may be exposed as a user-editable retrieval setting in the review or demo UI
-
-## Grounding Rules
-
-- answer only from retrieved context
-- if context is insufficient, say so explicitly
-- do not invent facts, citations, or source passages
-- preserve source references when the answer format allows it
-
-## Quality Criteria
-
-- relevant chunks should be retrieved for representative questions
-- answers should remain faithful to retrieved text
-- unsupported questions should trigger safe fallback behavior
-- the pipeline should remain understandable enough for course presentation
+- pipeline: [src/pipeline.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/pipeline.py:1)
+- retrieval: [src/retrievers/rag_retriever.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/retrievers/rag_retriever.py:1)
+- answer chain: [src/chains/grounded_qa.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/chains/grounded_qa.py:1)

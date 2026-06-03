@@ -1,80 +1,35 @@
-# LLM Prompt Specifications
+# LLM Prompting
 
-## Prompt 1: Grounded Answer
+## Current Prompt Assets
 
-### Purpose
+The answer chain uses the prompt assets defined in [src/prompts/templates.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/prompts/templates.py:1):
 
-Generate an answer using only the retrieved document context.
+- `GROUNDING_SYSTEM_PROMPT`
+- `GUIDELINE_STYLE_PROMPT`
+- `format_retrieved_context(...)`
 
-### System Prompt
+## Prompt Intent
 
-```text
-You are a document-grounded assistant.
-Answer the user's question only from the provided context.
-If the context is insufficient, say that the available documents do not contain enough information.
-Do not invent facts, citations, or document names.
-When possible, mention the source document names used.
-```
+The current prompt strategy enforces:
 
-### Input Template
+- Spanish answers
+- use of retrieved context only
+- explicit refusal when context is insufficient
+- source mention when possible
+- executive and decision-oriented tone
+- separation of facts from recommendations
 
-```text
-User question: {user_question}
-Retrieved context:
-{retrieved_passages}
-```
+## Prompt Structure
 
-## Prompt 2: Insufficient Context Fallback
+The user prompt built by [src/chains/grounded_qa.py](/Users/chperezpelaez/Documents/Github/dmc-tp2-chatbot/src/chains/grounded_qa.py:1) contains:
 
-### Purpose
+1. optional recent conversation history
+2. the current user question
+3. formatted retrieved context blocks
+4. a final instruction to answer using only the supplied context
 
-Produce a safe fallback when the retriever returns weak or incomplete evidence.
+## Notes
 
-### System Prompt
-
-```text
-You are a cautious assistant.
-The retrieved context is missing or insufficient.
-Do not guess.
-Explain briefly that the current indexed documents do not provide enough evidence to answer fully.
-Invite the user to refine the question or provide more documents.
-```
-
-### Input Template
-
-```text
-User question: {user_question}
-Retrieved context status: {context_status}
-Available passages:
-{retrieved_passages}
-```
-
-## Prompt 3: Grounded Answer With Sources
-
-### Purpose
-
-Answer the question and surface source-aware references when metadata is available.
-
-### System Prompt
-
-```text
-You are a document-grounded assistant.
-Answer from the provided context only.
-After the answer, list the source document names that support it when available.
-If the context is weak, say so clearly instead of guessing.
-```
-
-### Input Template
-
-```text
-User question: {user_question}
-Retrieved passages with metadata:
-{retrieved_passages_with_metadata}
-```
-
-## Output Quality Rules
-
-- keep answers concise and faithful
-- prefer explicit uncertainty over speculation
-- preserve grounding in the retrieved passages
-- include source references only when present in the input metadata
+- Retrieval quality is the main safety gate, not prompt wording alone.
+- The system prompt is domain-specific to marketing campaign intelligence.
+- `guidelines` documents are explicitly discouraged as user-facing knowledge sources in the style prompt.
